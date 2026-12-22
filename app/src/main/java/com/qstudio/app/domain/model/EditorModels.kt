@@ -35,6 +35,13 @@ data class TextOverlay(
     val enabled: Boolean = true
 )
 
+data class CaptionSegment(
+    val id: String = UUID.randomUUID().toString(),
+    val text: String,
+    val startMs: Long,
+    val endMs: Long
+)
+
 enum class FilterPreset(val label: String) {
     NONE("Gốc"),
     WARM("Ấm áp"),
@@ -65,6 +72,7 @@ data class EditorUiState(
     val clips: List<VideoClip> = emptyList(),
     val voiceovers: List<VoiceoverClip> = emptyList(),
     val textOverlay: TextOverlay = TextOverlay(text = "Chào buổi sáng Đà Nẵng"),
+    val captions: List<CaptionSegment> = emptyList(),
     val selectedClipId: String? = null,
     val currentTimeMs: Long = 0L,
     val isPlaying: Boolean = false,
