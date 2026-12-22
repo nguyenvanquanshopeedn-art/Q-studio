@@ -33,9 +33,7 @@ class EditorViewModel : ViewModel() {
     }
 
     fun selectTool(tool: EditorTool) {
-        _uiState.update { state ->
-            state.copy(activeTool = if (state.activeTool == tool) EditorTool.NONE else tool)
-        }
+        _uiState.update { it.copy(activeTool = if (it.activeTool == tool) EditorTool.NONE else tool) }
     }
 
     fun selectClip(clipId: String) {
@@ -54,6 +52,12 @@ class EditorViewModel : ViewModel() {
         _uiState.update { it.copy(muted = !it.muted) }
     }
 
+    fun updateTextOverlay(text: String, enabled: Boolean = true) {
+        _uiState.update {
+            it.copy(textOverlay = it.textOverlay.copy(text = text, enabled = enabled))
+        }
+    }
+
     fun splitSelectedClipAtPlayhead() {
         val current = _uiState.value
         var elapsed = 0L
@@ -70,12 +74,12 @@ class EditorViewModel : ViewModel() {
 
         saveSnapshot()
         val clip = current.clips[targetIndex]
-        val splitPointInSource = clip.trimStartMs + ((current.currentTimeMs - elapsed) * clip.speed).toLong()
-        val left = clip.copy(trimEndMs = splitPointInSource)
+        val splitPoint = clip.trimStartMs + ((current.currentTimeMs - elapsed) * clip.speed).toLong()
+        val left = clip.copy(trimEndMs = splitPoint)
         val right = clip.copy(
             id = UUID.randomUUID().toString(),
             title = "${clip.title} (2)",
-            trimStartMs = splitPointInSource
+            trimStartMs = splitPoint
         )
         val updated = current.clips.toMutableList().apply {
             set(targetIndex, left)
@@ -129,11 +133,7 @@ class EditorViewModel : ViewModel() {
         saveSnapshot()
         val existingCount = _uiState.value.clips.size
         val newClips = uris.mapIndexed { idx, uri ->
-            VideoClip(
-                title = "Clip ${existingCount + idx + 1}",
-                uri = uri,
-                durationMs = 5000L
-            )
+            VideoClip(title = "Clip ${existingCount + idx + 1}", uri = uri, durationMs = 5000L)
         }
         val replaceSampleOnly = _uiState.value.clips.all { it.uri == null }
         val finalClips = if (replaceSampleOnly) newClips else _uiState.value.clips + newClips
@@ -182,33 +182,21 @@ class EditorViewModel : ViewModel() {
     fun setFilter(preset: FilterPreset) {
         saveSnapshot()
         _uiState.update {
-            it.copy(
-                filterPreset = preset,
-                canUndo = undoStack.isNotEmpty(),
-                canRedo = redoStack.isNotEmpty()
-            )
+            it.copy(filterPreset = preset, canUndo = undoStack.isNotEmpty(), canRedo = redoStack.isNotEmpty())
         }
     }
 
     fun setTransition(type: TransitionType) {
         saveSnapshot()
         _uiState.update {
-            it.copy(
-                transitionType = type,
-                canUndo = undoStack.isNotEmpty(),
-                canRedo = redoStack.isNotEmpty()
-            )
+            it.copy(transitionType = type, canUndo = undoStack.isNotEmpty(), canRedo = redoStack.isNotEmpty())
         }
     }
 
     fun setAspectRatio(mode: AspectRatioMode) {
         saveSnapshot()
         _uiState.update {
-            it.copy(
-                ratioMode = mode,
-                canUndo = undoStack.isNotEmpty(),
-                canRedo = redoStack.isNotEmpty()
-            )
+            it.copy(ratioMode = mode, canUndo = undoStack.isNotEmpty(), canRedo = redoStack.isNotEmpty())
         }
     }
 
@@ -254,34 +242,21 @@ class EditorViewModel : ViewModel() {
     }
 
     fun setExporting(exporting: Boolean, message: String? = null) {
-        _uiState.update {
-            it.copy(
-                isExporting = exporting,
-                statusMessage = message ?: it.statusMessage
-            )
-        }
+        _uiState.update { it.copy(isExporting = exporting, statusMessage = message ?: it.statusMessage) }
     }
 
     fun undo() {
         if (undoStack.isEmpty()) return
         redoStack.addLast(_uiState.value)
         val prev = undoStack.removeLast()
-        _uiState.value = prev.copy(
-            canUndo = undoStack.isNotEmpty(),
-            canRedo = redoStack.isNotEmpty(),
-            statusMessage = "Đã hoàn tác"
-        )
+        _uiState.value = prev.copy(canUndo = undoStack.isNotEmpty(), canRedo = redoStack.isNotEmpty(), statusMessage = "Đã hoàn tác")
     }
 
     fun redo() {
         if (redoStack.isEmpty()) return
         undoStack.addLast(_uiState.value)
         val next = redoStack.removeLast()
-        _uiState.value = next.copy(
-            canUndo = undoStack.isNotEmpty(),
-            canRedo = redoStack.isNotEmpty(),
-            statusMessage = "Đã làm lại"
-        )
+        _uiState.value = next.copy(canUndo = undoStack.isNotEmpty(), canRedo = redoStack.isNotEmpty(), statusMessage = "Đã làm lại")
     }
 
     fun clearMessage() {
