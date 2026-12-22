@@ -128,12 +128,16 @@ class EditorViewModel : ViewModel() {
         }
     }
 
-    fun addClipsFromUris(uris: List<Uri>) {
-        if (uris.isEmpty()) return
+        fun addClipsFromUris(items: List<Pair<Uri, Long>>) {
+        if (items.isEmpty()) return
         saveSnapshot()
         val existingCount = _uiState.value.clips.size
-        val newClips = uris.mapIndexed { idx, uri ->
-            VideoClip(title = "Clip ${existingCount + idx + 1}", uri = uri, durationMs = 5000L)
+        val newClips = items.mapIndexed { idx, (uri, durMs) ->
+            VideoClip(
+                title = "Clip ${existingCount + idx + 1}",
+                uri = uri,
+                durationMs = durMs.coerceAtLeast(1000L)
+            )
         }
         val replaceSampleOnly = _uiState.value.clips.all { it.uri == null }
         val finalClips = if (replaceSampleOnly) newClips else _uiState.value.clips + newClips
