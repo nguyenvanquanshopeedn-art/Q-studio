@@ -177,7 +177,7 @@ fun EditorScreen(viewModel: EditorViewModel) {
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                if (activeClip?.uri != null) {
+                      if (activeClip?.uri != null && !showExport) {
                     VideoPreviewPlayer(
                         uri = activeClip.uri,
                         trimStartMs = activeClip.trimStartMs,
