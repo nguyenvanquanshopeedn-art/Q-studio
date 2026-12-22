@@ -149,7 +149,7 @@ fun EditorScreen(viewModel: EditorViewModel) {
                         Text("Chọn video từ máy", color = Color(0xFF020617), fontWeight = FontWeight.Bold)
                     }
                 }
-                if (state.textOverlay.enabled) {
+                if (state.textOverlay.enabled && state.textOverlay.text.isNotBlank()) {
                     Surface(
                         color = Color.Black.copy(alpha = 0.6f),
                         shape = RoundedCornerShape(8.dp),
@@ -260,13 +260,28 @@ fun EditorScreen(viewModel: EditorViewModel) {
         if (state.activeTool != EditorTool.NONE) {
             Row(
                 Modifier.fillMaxWidth().background(QStudioSurface).horizontalScroll(rememberScrollState()).padding(10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 when (state.activeTool) {
                     EditorTool.EDIT -> {
                         AssistChip(onClick = { viewModel.splitSelectedClipAtPlayhead() }, label = { Text("Tách") })
                         AssistChip(onClick = { state.selectedClipId?.let { viewModel.updateClipSpeed(it, 1.5f) } }, label = { Text("1.5x") })
                         AssistChip(onClick = { viewModel.deleteSelectedClip() }, label = { Text("Xoá") })
+                    }
+                    EditorTool.TEXT -> {
+                        OutlinedTextField(
+                            value = state.textOverlay.text,
+                            onValueChange = { viewModel.updateTextOverlay(it, true) },
+                            placeholder = { Text("Nhập phụ đề...", fontSize = 12.sp) },
+                            singleLine = true,
+                            modifier = Modifier.width(210.dp),
+                            textStyle = LocalTextStyle.current.copy(color = Color.White, fontSize = 12.sp)
+                        )
+                        AssistChip(
+                            onClick = { viewModel.updateTextOverlay(state.textOverlay.text, !state.textOverlay.enabled) },
+                            label = { Text(if (state.textOverlay.enabled) "Ẩn" else "Hiện") }
+                        )
                     }
                     EditorTool.VOICEOVER -> {
                         Button(
