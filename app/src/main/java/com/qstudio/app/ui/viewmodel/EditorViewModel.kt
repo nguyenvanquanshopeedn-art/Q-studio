@@ -128,7 +128,7 @@ class EditorViewModel : ViewModel() {
         }
     }
 
-        fun addClipsFromUris(items: List<Pair<Uri, Long>>) {
+    fun addClipsFromUris(items: List<Pair<Uri, Long>>) {
         if (items.isEmpty()) return
         saveSnapshot()
         val existingCount = _uiState.value.clips.size
