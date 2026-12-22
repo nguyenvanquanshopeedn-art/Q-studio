@@ -1,8 +1,8 @@
 package com.qstudio.app.ui.screens
 
-import android.media.MediaMetadataRetriever
 import android.Manifest
 import android.content.pm.PackageManager
+import android.media.MediaMetadataRetriever
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -40,6 +40,7 @@ fun EditorScreen(viewModel: EditorViewModel) {
     val exporter = remember(context) { VideoExportEngine(context) }
     var voStartMs by remember { mutableLongStateOf(0L) }
     var showExport by remember { mutableStateOf(false) }
+    var exportName by remember { mutableStateOf("Q-studio_${System.currentTimeMillis() / 1000}") }
 
     LaunchedEffect(state.statusMessage) {
         state.statusMessage?.let {
@@ -48,7 +49,7 @@ fun EditorScreen(viewModel: EditorViewModel) {
         }
     }
 
-        val pickVideos = rememberLauncherForActivityResult(
+    val pickVideos = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(10)
     ) { uris ->
         if (uris.isNotEmpty()) {
@@ -56,7 +57,8 @@ fun EditorScreen(viewModel: EditorViewModel) {
                 val retriever = MediaMetadataRetriever()
                 val realDur = try {
                     retriever.setDataSource(context, uri)
-                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 15000L
+                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                        ?.toLongOrNull() ?: 15000L
                 } catch (e: Exception) {
                     15000L
                 } finally {
@@ -66,6 +68,36 @@ fun EditorScreen(viewModel: EditorViewModel) {
             }
             viewModel.addClipsFromUris(items)
         }
+    }
+
+    val saveFilePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("video/mp4")
+    ) { destUri ->
+        if (destUri == null) return@rememberLauncherForActivityResult
+        if (state.clips.none { it.uri != null }) {
+            Toast.makeText(context, "Chọn ít nhất 1 video thật trước khi xuất", Toast.LENGTH_SHORT).show()
+            return@rememberLauncherForActivityResult
+        }
+        val tempFile = File(context.cacheDir, "qstudio_tmp_${System.currentTimeMillis()}.mp4")
+        viewModel.setExporting(true, "Đang xuất ${state.exportRes}...")
+        exporter.exportTimeline(
+            clips = state.clips,
+            outputFile = tempFile,
+            onComplete = { file ->
+                try {
+                    context.contentResolver.openOutputStream(destUri)?.use { out ->
+                        file.inputStream().use { input -> input.copyTo(out) }
+                    }
+                    file.delete()
+                    viewModel.setExporting(false, "Đã lưu file thành công!")
+                } catch (e: Exception) {
+                    viewModel.setExporting(false, "Lỗi lưu file: ${e.message}")
+                }
+            },
+            onError = { err ->
+                viewModel.setExporting(false, "Lỗi xuất: ${err.message}")
+            }
+        )
     }
 
     val requestMic = rememberLauncherForActivityResult(
@@ -229,7 +261,7 @@ fun EditorScreen(viewModel: EditorViewModel) {
             ) {
                 state.clips.forEach { clip ->
                     val active = clip.id == state.selectedClipId
-                    val widthDp = (clip.effectiveDurationMs / 35L).coerceAtLeast(80L).toInt().dp
+                    val widthDp = (clip.effectiveDurationMs / 35L).coerceAtLeast(80L).coerceAtMost(320L).toInt().dp
                     Box(
                         Modifier
                             .width(widthDp)
@@ -245,7 +277,12 @@ fun EditorScreen(viewModel: EditorViewModel) {
                             .padding(6.dp),
                         contentAlignment = Alignment.BottomStart
                     ) {
-                        Text("${clip.title} (${clip.speed}x)", color = Color.White, fontSize = 10.sp, maxLines = 1)
+                        Text(
+                            "${clip.title} · ${formatClock(clip.effectiveDurationMs)}",
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            maxLines = 1
+                        )
                     }
                 }
                 IconButton(
@@ -360,41 +397,83 @@ fun EditorScreen(viewModel: EditorViewModel) {
         AlertDialog(
             onDismissRequest = { showExport = false },
             containerColor = QStudioSurface,
-            title = { Text("Xuất video Q-studio", color = Color.White, fontSize = 16.sp) },
+            title = { Text("Xem trước & Xuất video", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(160.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color.Black),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (activeClip?.uri != null) {
+                            VideoPreviewPlayer(
+                                uri = activeClip.uri,
+                                trimStartMs = activeClip.trimStartMs,
+                                trimEndMs = activeClip.trimEndMs,
+                                speed = activeClip.speed,
+                                isPlaying = true,
+                                muted = state.muted,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Text("Chưa có video thật", color = Color.Gray, fontSize = 12.sp)
+                        }
+                        if (state.textOverlay.enabled && state.textOverlay.text.isNotBlank()) {
+                            Surface(
+                                color = Color.Black.copy(alpha = 0.6f),
+                                shape = RoundedCornerShape(6.dp),
+                                modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp)
+                            ) {
+                                Text(
+                                    state.textOverlay.text,
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = exportName,
+                        onValueChange = { exportName = it },
+                        label = { Text("Tên file (.mp4)", fontSize = 11.sp) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = LocalTextStyle.current.copy(color = Color.White, fontSize = 12.sp)
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("720P", "1080P", "4K").forEach { res ->
-                            AssistChip(onClick = { viewModel.setExportConfig(res, state.exportFps) }, label = { Text(res) })
+                            AssistChip(onClick = { viewModel.setExportConfig(res, state.exportFps) }, label = { Text(res, fontSize = 11.sp) })
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(30, 60).forEach { fps ->
-                            AssistChip(onClick = { viewModel.setExportConfig(state.exportRes, fps) }, label = { Text("$fps fps") })
+                            AssistChip(onClick = { viewModel.setExportConfig(state.exportRes, fps) }, label = { Text("$fps fps", fontSize = 11.sp) })
                         }
                     }
+                    Text(
+                        "Thời lượng: ${formatClock(state.totalDurationMs)} • ${state.exportRes} • ${state.exportFps}fps",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 11.sp
+                    )
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
                         showExport = false
-                        if (state.clips.none { it.uri != null }) {
-                            Toast.makeText(context, "Chọn ít nhất 1 video thật trước khi xuất", Toast.LENGTH_SHORT).show()
-                            return@Button
-                        }
-                        val out = File(context.getExternalFilesDir(null), "qstudio_${System.currentTimeMillis()}.mp4")
-                        viewModel.setExporting(true, "Đang xuất ${state.exportRes}...")
-                        exporter.exportTimeline(
-                            clips = state.clips,
-                            outputFile = out,
-                            onComplete = { viewModel.setExporting(false, "Xuất xong: ${it.name}") },
-                            onError = { viewModel.setExporting(false, "Lỗi xuất: ${it.message}") }
-                        )
+                        val cleanName = exportName.trim().ifEmpty { "Q-studio_video" }
+                            .removeSuffix(".mp4") + ".mp4"
+                        saveFilePicker.launch(cleanName)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = QStudioCyan)
                 ) {
-                    Text("Xuất MP4", color = Color(0xFF020617), fontWeight = FontWeight.Bold)
+                    Text("Chọn thư mục & Xuất", color = Color(0xFF020617), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             },
             dismissButton = {
