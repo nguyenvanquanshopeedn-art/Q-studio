@@ -1,6 +1,7 @@
 package com.qstudio.app.ui.screens
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.media.MediaMetadataRetriever
 import android.widget.Toast
@@ -26,21 +27,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.qstudio.app.ai.VideoAutoCaptioner
 import com.qstudio.app.domain.model.*
 import com.qstudio.app.media.*
 import com.qstudio.app.ui.theme.*
 import com.qstudio.app.ui.viewmodel.EditorViewModel
+import kotlinx.coroutines.launch
 import java.io.File
 
 @Composable
 fun EditorScreen(viewModel: EditorViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val recorder = remember(context) { VoiceoverRecorder(context) }
     val exporter = remember(context) { VideoExportEngine(context) }
+    val prefs = remember(context) { context.getSharedPreferences("qstudio_ai", Context.MODE_PRIVATE) }
+
     var voStartMs by remember { mutableLongStateOf(0L) }
     var showExport by remember { mutableStateOf(false) }
     var exportName by remember { mutableStateOf("Q-studio_${System.currentTimeMillis() / 1000}") }
+    var groqKey by remember { mutableStateOf(prefs.getString("groq_key", "").orEmpty()) }
+    var showKeyDialog by remember { mutableStateOf(false) }
+    var isTranscribing by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.statusMessage) {
         state.statusMessage?.let {
@@ -59,7 +68,7 @@ fun EditorScreen(viewModel: EditorViewModel) {
                     retriever.setDataSource(context, uri)
                     retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                         ?.toLongOrNull() ?: 15000L
-                } catch (e: Exception) {
+                } catch (_: Exception) {
                     15000L
                 } finally {
                     try { retriever.release() } catch (_: Exception) {}
@@ -80,28 +89,28 @@ fun EditorScreen(viewModel: EditorViewModel) {
         }
         val tempFile = File(context.cacheDir, "qstudio_tmp_${System.currentTimeMillis()}.mp4")
         viewModel.setExporting(true, "Đang xuất ${state.exportRes}...")
-       try {
-        exporter.exportTimeline(
-            clips = state.clips,
-            outputFile = tempFile,
-            onComplete = { file ->
-                try {
-                    context.contentResolver.openOutputStream(destUri)?.use { out ->
-                        file.inputStream().use { input -> input.copyTo(out) }
+        try {
+            exporter.exportTimeline(
+                clips = state.clips,
+                outputFile = tempFile,
+                onComplete = { file ->
+                    try {
+                        context.contentResolver.openOutputStream(destUri)?.use { out ->
+                            file.inputStream().use { input -> input.copyTo(out) }
+                        }
+                        file.delete()
+                        viewModel.setExporting(false, "Đã lưu file thành công!")
+                    } catch (e: Exception) {
+                        viewModel.setExporting(false, "Lỗi lưu file: ${e.message}")
                     }
-                    file.delete()
-                    viewModel.setExporting(false, "Đã lưu file thành công!")
-                } catch (e: Exception) {
-                    viewModel.setExporting(false, "Lỗi lưu file: ${e.message}")
+                },
+                onError = { err ->
+                    viewModel.setExporting(false, "Lỗi xuất: ${err.message}")
                 }
-            },
-            onError = { err ->
-                viewModel.setExporting(false, "Lỗi xuất: ${err.message}")
-            }
-        )
+            )
         } catch (e: Exception) {
             viewModel.setExporting(false, "Không xuất được: ${e.message}")
-       }
+        }
     }
 
     val requestMic = rememberLauncherForActivityResult(
@@ -181,7 +190,7 @@ fun EditorScreen(viewModel: EditorViewModel) {
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                      if (activeClip?.uri != null && !showExport) {
+                if (activeClip?.uri != null && !showExport) {
                     VideoPreviewPlayer(
                         uri = activeClip.uri,
                         trimStartMs = activeClip.trimStartMs,
@@ -192,7 +201,7 @@ fun EditorScreen(viewModel: EditorViewModel) {
                         modifier = Modifier.fillMaxSize(),
                         onPositionChanged = { viewModel.seekTo(it) }
                     )
-                } else {
+                } else if (activeClip?.uri == null) {
                     Button(
                         onClick = {
                             pickVideos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
@@ -367,7 +376,33 @@ fun EditorScreen(viewModel: EditorViewModel) {
                         }
                     }
                     EditorTool.AI_FREE -> {
-                        AssistChip(onClick = { viewModel.applyAutoCaption("Phụ đề AI offline (Whisper Tiny)") }, label = { Text("Phụ đề AI") })
+                        AssistChip(
+                            onClick = {
+                                if (isTranscribing) return@AssistChip
+                                val uri = activeClip?.uri
+                                if (uri == null) {
+                                    Toast.makeText(context, "Chọn 1 video thật trước đã", Toast.LENGTH_SHORT).show()
+                                    return@AssistChip
+                                }
+                                if (groqKey.isBlank()) {
+                                    showKeyDialog = true
+                                    return@AssistChip
+                                }
+                                isTranscribing = true
+                                Toast.makeText(context, "AI đang tách âm & tạo phụ đề...", Toast.LENGTH_SHORT).show()
+                                scope.launch {
+                                    val res = VideoAutoCaptioner.transcribeVideo(context, uri, groqKey)
+                                    isTranscribing = false
+                                    res.onSuccess { text ->
+                                        viewModel.applyAutoCaption(text)
+                                    }.onFailure { err ->
+                                        Toast.makeText(context, err.message ?: "Lỗi tạo phụ đề", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            },
+                            label = { Text(if (isTranscribing) "Đang nghe AI..." else "Phụ đề AI") }
+                        )
+                        AssistChip(onClick = { showKeyDialog = true }, label = { Text("Đổi Key") })
                         AssistChip(onClick = { viewModel.toggleAiBackgroundRemoval() }, label = { Text("Tách nền") })
                         AssistChip(onClick = { viewModel.applyAiAutoColor() }, label = { Text("Cân màu AI") })
                     }
@@ -482,6 +517,44 @@ fun EditorScreen(viewModel: EditorViewModel) {
             },
             dismissButton = {
                 TextButton(onClick = { showExport = false }) { Text("Huỷ", color = Color(0xFF94A3B8)) }
+            }
+        )
+    }
+
+    if (showKeyDialog) {
+        var tempKey by remember { mutableStateOf(groqKey) }
+        AlertDialog(
+            onDismissRequest = { showKeyDialog = false },
+            containerColor = QStudioSurface,
+            title = { Text("Nhập Groq API Key (miễn phí)", color = Color.White, fontSize = 15.sp) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Lấy key miễn phí tại console.groq.com/keys. Key chỉ lưu trên máy sếp.", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                    OutlinedTextField(
+                        value = tempKey,
+                        onValueChange = { tempKey = it },
+                        placeholder = { Text("gsk_...", fontSize = 12.sp) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = LocalTextStyle.current.copy(color = Color.White, fontSize = 12.sp)
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        groqKey = tempKey.trim()
+                        prefs.edit().putString("groq_key", groqKey).apply()
+                        showKeyDialog = false
+                        Toast.makeText(context, "Đã lưu key! Bấm lại Phụ đề AI", Toast.LENGTH_SHORT).show()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = QStudioCyan)
+                ) {
+                    Text("Lưu key", color = Color(0xFF020617), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showKeyDialog = false }) { Text("Huỷ", color = Color(0xFF94A3B8)) }
             }
         )
     }
