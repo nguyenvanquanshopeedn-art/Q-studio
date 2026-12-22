@@ -80,6 +80,7 @@ fun EditorScreen(viewModel: EditorViewModel) {
         }
         val tempFile = File(context.cacheDir, "qstudio_tmp_${System.currentTimeMillis()}.mp4")
         viewModel.setExporting(true, "Đang xuất ${state.exportRes}...")
+       try {
         exporter.exportTimeline(
             clips = state.clips,
             outputFile = tempFile,
@@ -98,6 +99,9 @@ fun EditorScreen(viewModel: EditorViewModel) {
                 viewModel.setExporting(false, "Lỗi xuất: ${err.message}")
             }
         )
+        } catch (e: Exception) {
+            viewModel.setExporting(false, "Không xuất được: ${e.message}")
+       }
     }
 
     val requestMic = rememberLauncherForActivityResult(
