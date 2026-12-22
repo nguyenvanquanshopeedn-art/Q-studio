@@ -6,107 +6,14 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Redo
-import androidx.compose.material.icons.autom
-
-### Bước 11: Tạo file `app/src/main/java/com/qstudio/app/ui/screens/EditorScreen.kt`
-1. Bấm **Add file → Create new file**, đặt tên: `app/src/main/java/com/qstudio/app/ui/screens/EditorScreen.kt`
-2. Dán đoạn code sau vào rồi **Commit changes**:
-```kotlin
-package com.qstudio.app.ui.screens
-
-import android.Manifest
-import android.content.pm.PackageManager
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
-import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
-import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Redo
-import androidx.compose.material.icons.automirrored.filled
-
-### Bước 11: Tạo file `app/src/main/java/com/qstudio/app/ui/screens/EditorScreen.kt`
-1. Ở trang repo **Q-studio**, bấm **Add file → Create new file**.
-2. Ô tên file nhập đúng: `app/src/main/java/com/qstudio/app/ui/screens/EditorScreen.kt`
-3. Dán đoạn code này vào rồi bấm **Commit changes**:
-```kotlin
-package com.qstudio.app.ui.screens
-
-import android.Manifest
-import android.content.pm.PackageManager
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.ContentCut
-import androidx.compose.material.icons.filled.Crop
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Title
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.VideoLibrary
-import androidx.compose.material.icons.filled.VolumeOff
-import androidx.compose.material.icons.filled.VolumeUp
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -118,17 +25,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.qstudio.app.domain.model.AspectRatioMode
-import com.qstudio.app.domain.model.EditorTool
-import com.qstudio.app.domain.model.FilterPreset
-import com.qstudio.app.media.VideoExportEngine
-import com.qstudio.app.media.VideoPreviewPlayer
-import com.qstudio.app.media.VoiceoverRecorder
-import com.qstudio.app.ui.theme.QStudioBg
-import com.qstudio.app.ui.theme.QStudioCyan
-import com.qstudio.app.ui.theme.QStudioRose
-import com.qstudio.app.ui.theme.QStudioSurface
-import com.qstudio.app.ui.theme.QStudioViolet
+import com.qstudio.app.domain.model.*
+import com.qstudio.app.media.*
+import com.qstudio.app.ui.theme.*
 import com.qstudio.app.ui.viewmodel.EditorViewModel
 import java.io.File
 
@@ -136,7 +35,6 @@ import java.io.File
 fun EditorScreen(viewModel: EditorViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-
     val recorder = remember(context) { VoiceoverRecorder(context) }
     val exporter = remember(context) { VideoExportEngine(context) }
     var voStartMs by remember { mutableLongStateOf(0L) }
@@ -165,7 +63,7 @@ fun EditorScreen(viewModel: EditorViewModel) {
         }
     }
 
-    val currentClip = state.clips.firstOrNull { it.id == state.selectedClipId }
+    val activeClip = state.clips.firstOrNull { it.id == state.selectedClipId }
         ?: state.clips.firstOrNull()
 
     Column(
@@ -175,7 +73,6 @@ fun EditorScreen(viewModel: EditorViewModel) {
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        // Thanh trên cùng
         Row(
             Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -184,7 +81,7 @@ fun EditorScreen(viewModel: EditorViewModel) {
             IconButton(onClick = {
                 pickVideos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
             }) {
-                Icon(Icons.Default.VideoLibrary, "Mở thư viện", tint = Color.White)
+                Icon(Icons.Default.VideoLibrary, "Thư viện", tint = Color.White)
             }
             Surface(
                 color = Color(0xFF1E2430),
@@ -214,7 +111,6 @@ fun EditorScreen(viewModel: EditorViewModel) {
             }
         }
 
-        // Khung xem trước video
         Box(
             Modifier.weight(1f).fillMaxWidth().background(Color(0xFF090B0F)).padding(12.dp),
             contentAlignment = Alignment.Center
@@ -232,12 +128,12 @@ fun EditorScreen(viewModel: EditorViewModel) {
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                if (currentClip?.uri != null) {
+                if (activeClip?.uri != null) {
                     VideoPreviewPlayer(
-                        uri = currentClip.uri,
-                        trimStartMs = currentClip.trimStartMs,
-                        trimEndMs = currentClip.trimEndMs,
-                        speed = currentClip.speed,
+                        uri = activeClip.uri,
+                        trimStartMs = activeClip.trimStartMs,
+                        trimEndMs = activeClip.trimEndMs,
+                        speed = activeClip.speed,
                         isPlaying = state.isPlaying,
                         muted = state.muted,
                         modifier = Modifier.fillMaxSize(),
@@ -271,7 +167,6 @@ fun EditorScreen(viewModel: EditorViewModel) {
             }
         }
 
-        // Điều khiển phát video
         Row(
             Modifier.fillMaxWidth().height(48.dp).background(QStudioBg).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -306,7 +201,6 @@ fun EditorScreen(viewModel: EditorViewModel) {
             }
         }
 
-        // Dòng thời gian (Timeline)
         Column(
             Modifier.fillMaxWidth().height(136.dp).background(Color(0xFF12151D)).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -318,13 +212,18 @@ fun EditorScreen(viewModel: EditorViewModel) {
             ) {
                 state.clips.forEach { clip ->
                     val active = clip.id == state.selectedClipId
+                    val widthDp = (clip.effectiveDurationMs / 35L).coerceAtLeast(80L).toInt().dp
                     Box(
                         Modifier
-                            .width((clip.effectiveDurationMs / 35L).coerceAtLeast(80L).dp)
+                            .width(widthDp)
                             .height(48.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(Color(0xFF1E293B))
-                            .border(if (active) 2.dp else 1.dp, if (active) QStudioCyan else Color(0xFF334155), RoundedCornerShape(8.dp))
+                            .border(
+                                if (active) 2.dp else 1.dp,
+                                if (active) QStudioCyan else Color(0xFF334155),
+                                RoundedCornerShape(8.dp)
+                            )
                             .clickable { viewModel.selectClip(clip.id) }
                             .padding(6.dp),
                         contentAlignment = Alignment.BottomStart
@@ -358,7 +257,6 @@ fun EditorScreen(viewModel: EditorViewModel) {
             }
         }
 
-        // Bảng công cụ phụ
         if (state.activeTool != EditorTool.NONE) {
             Row(
                 Modifier.fillMaxWidth().background(QStudioSurface).horizontalScroll(rememberScrollState()).padding(10.dp),
@@ -378,8 +276,8 @@ fun EditorScreen(viewModel: EditorViewModel) {
                                     if (rec != null) viewModel.addVoiceoverClip(rec.first.absolutePath, voStartMs, rec.second)
                                     else viewModel.setRecordingVoiceover(false)
                                 } else {
-                                    val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                                    if (granted) {
+                                    val ok = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                                    if (ok) {
                                         voStartMs = state.currentTimeMs
                                         recorder.startRecording()
                                         viewModel.setRecordingVoiceover(true)
@@ -406,12 +304,11 @@ fun EditorScreen(viewModel: EditorViewModel) {
                     EditorTool.RATIO -> AspectRatioMode.entries.forEach { r ->
                         AssistChip(onClick = { viewModel.setAspectRatio(r) }, label = { Text(r.label) })
                     }
-                    else -> Text("Sẵn sàng mở rộng tính năng ${state.activeTool.name}", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                    else -> Text("Sẵn sàng mở rộng ${state.activeTool.name}", color = Color(0xFF94A3B8), fontSize = 11.sp)
                 }
             }
         }
 
-        // Thanh công cụ dưới cùng
         Row(
             Modifier.fillMaxWidth().height(64.dp).background(QStudioBg).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -459,7 +356,7 @@ fun EditorScreen(viewModel: EditorViewModel) {
                         exporter.exportTimeline(
                             clips = state.clips,
                             outputFile = out,
-                            onComplete = { viewModel.setExporting(false, "Xuất thành công: ${it.name}") },
+                            onComplete = { viewModel.setExporting(false, "Xuất xong: ${it.name}") },
                             onError = { viewModel.setExporting(false, "Lỗi xuất: ${it.message}") }
                         )
                     },
