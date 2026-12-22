@@ -58,6 +58,48 @@ class EditorViewModel : ViewModel() {
         }
     }
 
+    fun addCaptionAtCurrentTime(text: String, durationMs: Long = 3000L) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        saveSnapshot()
+        val start = _uiState.value.currentTimeMs
+        val seg = CaptionSegment(text = clean, startMs = start, endMs = start + durationMs)
+        _uiState.update {
+            it.copy(
+                captions = (it.captions + seg).sortedBy { c -> c.startMs },
+                textOverlay = it.textOverlay.copy(text = clean, enabled = true),
+                canUndo = undoStack.isNotEmpty(),
+                canRedo = redoStack.isNotEmpty(),
+                statusMessage = "Đã thêm phụ đề tại ${start / 1000}s"
+            )
+        }
+    }
+
+    fun shiftCaptionTiming(id: String, deltaStartMs: Long, deltaEndMs: Long) {
+        _uiState.update { state ->
+            state.copy(
+                captions = state.captions.map { c ->
+                    if (c.id == id) {
+                        val newStart = (c.startMs + deltaStartMs).coerceAtLeast(0L)
+                        val newEnd = (c.endMs + deltaEndMs).coerceAtLeast(newStart + 500L)
+                        c.copy(startMs = newStart, endMs = newEnd)
+                    } else c
+                }
+            )
+        }
+    }
+
+    fun deleteCaption(id: String) {
+        saveSnapshot()
+        _uiState.update {
+            it.copy(
+                captions = it.captions.filterNot { c -> c.id == id },
+                canUndo = undoStack.isNotEmpty(),
+                canRedo = redoStack.isNotEmpty()
+            )
+        }
+    }
+
     fun splitSelectedClipAtPlayhead() {
         val current = _uiState.value
         var elapsed = 0L
@@ -108,14 +150,18 @@ class EditorViewModel : ViewModel() {
     }
 
     fun deleteSelectedClip() {
+        val selectedId = _uiState.value.selectedClipId ?: return
+        deleteClipById(selectedId)
+    }
+
+    fun deleteClipById(clipId: String) {
         val current = _uiState.value
         if (current.clips.size <= 1) {
             _uiState.update { it.copy(statusMessage = "Cần giữ lại ít nhất 1 clip") }
             return
         }
-        val selectedId = current.selectedClipId ?: return
         saveSnapshot()
-        val updated = current.clips.filterNot { it.id == selectedId }
+        val updated = current.clips.filterNot { it.id == clipId }
         _uiState.update {
             it.copy(
                 clips = updated,
@@ -236,7 +282,7 @@ class EditorViewModel : ViewModel() {
                 textOverlay = it.textOverlay.copy(text = generatedText, enabled = true),
                 canUndo = undoStack.isNotEmpty(),
                 canRedo = redoStack.isNotEmpty(),
-                statusMessage = "Whisper Tiny đã tạo phụ đề tự động"
+                statusMessage = "Whisper AI đã tạo phụ đề tự động"
             )
         }
     }
@@ -267,3 +313,4 @@ class EditorViewModel : ViewModel() {
         _uiState.update { it.copy(statusMessage = null) }
     }
 }
+
