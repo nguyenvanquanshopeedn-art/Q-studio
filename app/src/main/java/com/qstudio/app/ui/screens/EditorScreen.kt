@@ -48,9 +48,25 @@ fun EditorScreen(viewModel: EditorViewModel) {
         }
     }
 
-    val pickVideos = rememberLauncherForActivityResult(
+        val pickVideos = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(10)
-    ) { uris -> if (uris.isNotEmpty()) viewModel.addClipsFromUris(uris) }
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            val items = uris.map { uri ->
+                val retriever = MediaMetadataRetriever()
+                val realDur = try {
+                    retriever.setDataSource(context, uri)
+                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 15000L
+                } catch (e: Exception) {
+                    15000L
+                } finally {
+                    try { retriever.release() } catch (_: Exception) {}
+                }
+                uri to realDur
+            }
+            viewModel.addClipsFromUris(items)
+        }
+    }
 
     val requestMic = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
